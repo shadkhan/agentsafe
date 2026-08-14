@@ -62,6 +62,9 @@ pnpm --filter @agentsafe/extension zip
 
 ## Store Listing Form
 
+Where a field's copy also appears in `CHROME_STORE_LISTING.md`, that file is
+authoritative and this table is a convenience — correct it there first.
+
 | Field | Recommended Value |
 | --- | --- |
 | Name | AgentSafe - Prompt Injection Detector |
@@ -80,30 +83,12 @@ Category note: use `Productivity` for a user-facing browser safety tool. If you 
 
 ## Detailed Description
 
-Paste this into the detailed description field:
+The listing copy lives in one place, so the form and the repository cannot
+disagree about what the extension claims:
 
-```text
-AgentSafe scans the current webpage for content that may manipulate AI agents, browser assistants, web-to-LLM pipelines, or people copying page content into an LLM.
-
-It highlights suspicious hidden text, Unicode controls, instruction-like phrases, suspicious metadata, HTML comments, delimiter blocks, and encoded instructions.
-
-AgentSafe is local-only. It uses no external servers, collects no data, has no telemetry, and does not call remote AI APIs. Scanning, scoring, sanitizing, and report export happen inside the browser extension.
-
-Key features:
-- User-triggered page scanning
-- Quick, standard, and deep scan modes
-- Hidden text and metadata detection
-- Unicode and encoded-content checks
-- Confidence, severity, evidence, and selector details
-- Finding explanations with possible impact and recommended action
-- Highlight and reveal tools for page review
-- Sanitized Markdown and JSON report export
-- Local settings and scoped exceptions
-
-AgentSafe also includes an experimental WebMCP Security Scanner for supported Chrome testing environments. It passively reviews WebMCP tool metadata exposed by the active page and does not execute, intercept, or block WebMCP tools.
-
-Detection is advisory, not a guarantee of safety. AgentSafe can miss attacks and can flag benign content, so users should review the evidence before relying on any result.
-```
+- **`docs/chrome-store/CHROME_STORE_LISTING.md`** — primary title, short
+  description, detailed description, required statements, and the single-purpose
+  text for the Privacy Practices tab.
 
 ## Graphic Assets
 
@@ -141,9 +126,7 @@ apps/extension/.output/agentsafeextension-0.9.0-chrome.zip
 
 ### Single Purpose
 
-```text
-AgentSafe helps users inspect the active webpage for hidden, encoded, obfuscated, metadata-based, or instruction-like content that may affect AI agents and web-to-LLM workflows, then lets them review findings and export sanitized content locally.
-```
+See the Single Purpose section of `docs/chrome-store/CHROME_STORE_LISTING.md`.
 
 ### Remote Code
 
@@ -179,18 +162,13 @@ Do not describe the extension as storing no page content. The per-tab `chrome.st
 
 ## Permission Justifications
 
-| Permission | Justification |
-| --- | --- |
-| `activeTab` | Allows AgentSafe to inspect the active page only after the user requests a scan or page action. |
-| `sidePanel` | Displays scan status, findings, explanations, settings, and export actions in Chrome's side panel. |
-| `storage` | Stores local user settings such as scan mode, sensitivity, enabled categories, allowlists, and scoped exceptions. |
-| `scripting` | Runs user-triggered page extraction, highlight, reveal, and cleanup scripts on the active tab and its frames. |
-| `tabs` | Reads active-tab URL/title for scan context, cached per-tab results, badge updates, and optional per-site permission prompts. |
-| Optional `http://*/*`, `https://*/*` host access | Requested per site only when needed for user-triggered scanning. AgentSafe does not use broad static host permissions. |
+The per-permission text, the host-permission position, and the reviewer notes
+live in one place, so the dashboard and the manifest cannot disagree:
 
-AgentSafe does not request `downloads`. Reports are saved through an anchor element in the extension page.
-
-If a reviewer asks why `scripting` injects into all frames: prompt-injection content is routinely placed in an embedded frame precisely because a top-frame-only scanner will not see it. Chrome still withholds frames whose origin the user has not granted, and the extension reports how many frames it actually covered.
+- **`docs/chrome-store/PERMISSION_JUSTIFICATION.md`** — paste-ready
+  justification for each requested permission, what optional host access is for
+  and when it is asked for, why `downloads` is deliberately absent, and the
+  answer to the "why all frames?" question if a reviewer raises it.
 
 ## Distribution Tab
 
