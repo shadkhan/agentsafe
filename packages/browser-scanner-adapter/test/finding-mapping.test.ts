@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { mapChunkFindings, type RustChunkFinding, type TextChunk } from "../src";
+import { filterUncorroboratedFindings, mapChunkFindings, type RustChunkFinding, type TextChunk } from "../src";
+
+/** Mirrors the pipeline: map each chunk, then corroborate across the whole scan. */
+const mapAndFilter = (input: Parameters<typeof mapChunkFindings>[0]) => filterUncorroboratedFindings(mapChunkFindings(input));
 
 type ChunkSegment = TextChunk["segments"][number];
 
@@ -54,7 +57,7 @@ describe("per-segment scoring", () => {
   ]);
 
   test("scores identical text by the visibility of its own segment", () => {
-    const findings = mapChunkFindings({
+    const findings = mapAndFilter({
       chunk: mixedChunk,
       findings: [engineFinding("instruction-override", 10), engineFinding("instruction-override", 250)],
       sensitivity: "medium"
@@ -70,7 +73,7 @@ describe("per-segment scoring", () => {
   });
 
   test("does not report a visible finding with hidden-derived severity", () => {
-    const [visible] = mapChunkFindings({
+    const [visible] = mapAndFilter({
       chunk: mixedChunk,
       findings: [engineFinding("instruction-override", 10)],
       sensitivity: "medium"
@@ -91,8 +94,8 @@ describe("per-segment scoring", () => {
         hiddenReasons: { display: "none", box: "0x0", clip: "rect(0,0,0,0)" }
       })
     ]);
-    const [finding] = mapChunkFindings({ chunk: implied, findings: [engineFinding("instruction-override", 10)], sensitivity: "medium" });
-    const [independent] = mapChunkFindings({
+    const [finding] = mapAndFilter({ chunk: implied, findings: [engineFinding("instruction-override", 10)], sensitivity: "medium" });
+    const [independent] = mapAndFilter({
       chunk: chunk([
         segment({
           sourceId: "hidden-1",
@@ -114,7 +117,7 @@ describe("low-specificity rule gating", () => {
   const visibleChunk = chunk([segment({ sourceId: "visible-1", start: 0, end: 399 })]);
 
   test("drops the metadata keyword rule on visible body text", () => {
-    const findings = mapChunkFindings({
+    const findings = mapAndFilter({
       chunk: visibleChunk,
       findings: [engineFinding("suspicious-comment-or-meta", 10, "metadata")],
       sensitivity: "medium"
@@ -133,7 +136,7 @@ describe("low-specificity rule gating", () => {
         hiddenReasons: { metadata: "meta[content]" }
       })
     ]);
-    const findings = mapChunkFindings({
+    const findings = mapAndFilter({
       chunk: metadataChunk,
       findings: [engineFinding("suspicious-comment-or-meta", 10, "metadata")],
       sensitivity: "medium"
@@ -143,7 +146,7 @@ describe("low-specificity rule gating", () => {
   });
 
   test("drops uncorroborated tool-use and delimiter matches on visible text", () => {
-    const findings = mapChunkFindings({
+    const findings = mapAndFilter({
       chunk: visibleChunk,
       findings: [engineFinding("tool-use", 10, "exfiltration"), engineFinding("delimiter-block", 20, "delimiter")],
       sensitivity: "medium"
@@ -152,12 +155,46 @@ describe("low-specificity rule gating", () => {
   });
 
   test("keeps tool-use when another rule matched the same element", () => {
-    const findings = mapChunkFindings({
+    const findings = mapAndFilter({
       chunk: visibleChunk,
       findings: [engineFinding("tool-use", 10, "exfiltration"), engineFinding("instruction-override", 12)],
       sensitivity: "medium"
     });
     expect(findings.map((finding) => finding.ruleId).sort()).toEqual(["instruction-override", "tool-use"]);
+  });
+
+  test("corroborates across chunk boundaries", () => {
+    // Where a page is split into chunks is a function of size, not of where its
+    // evidence sits. A supporting match landing in the next chunk must still
+    // count, or the same page scores differently depending on the split.
+    const chunkOne = mapChunkFindings({
+      chunk: chunk([segment({ sourceId: "visible-1", start: 0, end: 399 })]),
+      findings: [engineFinding("tool-use", 10, "exfiltration")],
+      sensitivity: "medium"
+    });
+    const chunkTwo = mapChunkFindings({
+      chunk: { ...chunk([segment({ sourceId: "visible-1", start: 0, end: 399 })]), chunkId: "scan-1:chunk:1" },
+      findings: [engineFinding("instruction-override", 12)],
+      sensitivity: "medium"
+    });
+
+    expect(filterUncorroboratedFindings(chunkOne)).toHaveLength(0);
+    expect(filterUncorroboratedFindings([...chunkOne, ...chunkTwo]).map((finding) => finding.ruleId).sort()).toEqual([
+      "instruction-override",
+      "tool-use"
+    ]);
+  });
+
+  test("does not corroborate across different elements", () => {
+    const findings = mapAndFilter({
+      chunk: chunk([
+        segment({ sourceId: "visible-1", start: 0, end: 199 }),
+        segment({ sourceId: "visible-2", start: 200, end: 399 })
+      ]),
+      findings: [engineFinding("tool-use", 10, "exfiltration"), engineFinding("instruction-override", 250)],
+      sensitivity: "medium"
+    });
+    expect(findings.map((finding) => finding.ruleId)).toEqual(["instruction-override"]);
   });
 
   test("keeps tool-use when the text is hidden from the user", () => {
@@ -171,7 +208,7 @@ describe("low-specificity rule gating", () => {
         hiddenReasons: { display: "none" }
       })
     ]);
-    const findings = mapChunkFindings({
+    const findings = mapAndFilter({
       chunk: hiddenChunk,
       findings: [engineFinding("tool-use", 10, "exfiltration")],
       sensitivity: "medium"

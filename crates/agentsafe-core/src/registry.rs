@@ -25,8 +25,10 @@ impl Scanner {
             reject_unsupported_regex(rule)?;
             match rule.engine {
                 PatternEngine::Regex => {
-                    regex_patterns.push(format!("(?i){}", rule.pattern));
-                    let regex = Regex::new(&format!("(?i){}", rule.pattern)).map_err(|err| {
+                    // `s` lets `.` cross newlines, which the previous whitespace
+                    // normalization used to hide by flattening the input.
+                    regex_patterns.push(format!("(?is){}", rule.pattern));
+                    let regex = Regex::new(&format!("(?is){}", rule.pattern)).map_err(|err| {
                         ScanError::RuleCompilationFailed {
                             rule_id: rule.id.clone(),
                             message: err.to_string(),

@@ -23,13 +23,17 @@ pub fn scan_text_with_registry(
         return Err(ScanError::InputTooLarge);
     }
     let mut completeness = ScanCompleteness::default();
-    let normalized = normalize_text(&request.text);
     let mut findings = Vec::new();
 
+    // Every pass scans the caller's text as given. Normalizing whitespace first
+    // shifted regex offsets out of alignment with the Unicode pass, which never
+    // normalized, and with the caller's own view of the text, so a finding could
+    // be attributed to a neighbouring element. Patterns use `\s+` and the `s`
+    // flag, so they match across newlines without rewriting the input.
     scan_regex_and_literals(
         scanner,
         &request,
-        &normalized,
+        &request.text,
         &mut findings,
         &mut completeness,
     );
@@ -37,7 +41,7 @@ pub fn scan_text_with_registry(
     scan_encoded(
         scanner,
         &request,
-        &normalized,
+        &request.text,
         &mut findings,
         &mut completeness,
     );
@@ -336,10 +340,6 @@ fn collect_strings(
     Ok(())
 }
 
-fn normalize_text(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 fn make_finding(
     rule: &crate::RuleDefinition,
     request: &TextScanRequest,
@@ -398,8 +398,12 @@ fn evidence(text: &str, byte_start: usize, byte_end: usize) -> Evidence {
         redacted_text: redact(&text[start..end]),
         byte_start: Some(byte_start),
         byte_end: Some(byte_end),
-        char_start: Some(text[..byte_start].chars().count()),
-        char_end: Some(text[..byte_end].chars().count()),
+        // Counted in UTF-16 code units, not scalar values: the consumer is
+        // JavaScript, whose string indices are UTF-16. Counting `chars()` here
+        // put every offset after an astral character (emoji, some CJK
+        // extensions) one position short per character on the JavaScript side.
+        char_start: Some(text[..byte_start].encode_utf16().count()),
+        char_end: Some(text[..byte_end].encode_utf16().count()),
     }
 }
 

@@ -24,7 +24,9 @@ import scanWorkerUrl from "./scan-worker.ts?worker&url";
 
 export * from "./protocol";
 export { explainFinding } from "./finding-explanations";
-export { filterUncorroboratedFindings, mapChunkFindings, mapFinding, type RustChunkFinding } from "./finding-mapping";
+export { mapChunkFindings, mapFinding, type RustChunkFinding } from "./finding-mapping";
+import { filterUncorroboratedFindings } from "./finding-mapping";
+export { filterUncorroboratedFindings };
 
 export const SCAN_LIMITS: Record<ScanMode, ScanLimitsConfig> = {
   quick: limits(2, 64, 512, 1_500, 1, 250, 12_000, 4_000, 64, 20_000),
@@ -242,7 +244,13 @@ export async function runWorkerScan(options: ScanCoordinatorOptions): Promise<Sc
     ruleRegistryVersion,
     appliedExceptionIds: appliedExceptionIds(options.pageUrl, options.settings.scopedExceptions)
   };
-  return { findings: dedupeFindings(findings).slice(0, limits.maxFindings), status: finalStatus, metrics };
+  // Corroboration runs here, over every chunk's findings together, so evidence
+  // that fell on the other side of a chunk boundary still counts.
+  return {
+    findings: filterUncorroboratedFindings(dedupeFindings(findings)).slice(0, limits.maxFindings),
+    status: finalStatus,
+    metrics
+  };
 
   function publishProgress(phase: string, chunksCompleted: number) {
     options.onProgress?.({

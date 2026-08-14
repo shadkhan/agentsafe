@@ -15,12 +15,6 @@ export interface RustChunkFinding {
 type ChunkSegment = TextChunk["segments"][number];
 type SegmentVisibility = ChunkSegment["visibility"];
 
-interface MappedFinding {
-  finding: Finding;
-  sourceId: string;
-  visibility: SegmentVisibility;
-}
-
 /**
  * Rules whose patterns match ordinary prose often enough that a match on its own
  * is not evidence of risk. They are kept only when the text is not user-visible,
@@ -42,27 +36,27 @@ const LOW_SPECIFICITY_RULES = new Set([
 const SOURCE_ONLY_RULES = new Set(["suspicious-comment-or-meta"]);
 
 /**
- * Maps raw scanner-engine findings for one chunk onto page segments, scores each
- * finding from the visibility of the segment it actually landed in, and drops
- * low-specificity matches that nothing corroborates.
+ * Maps raw scanner-engine findings for one chunk onto page segments and scores
+ * each finding from the visibility of the segment it actually landed in.
  *
  * Scoring must happen here rather than in the engine: a chunk can hold thousands
  * of segments, so chunk-level visibility says nothing about any individual match.
+ * Corroboration filtering is deliberately not applied here — see
+ * `filterUncorroboratedFindings`.
  */
 export function mapChunkFindings(input: {
   chunk: TextChunk;
   findings: RustChunkFinding[];
   sensitivity: ScannerSettings["sensitivity"];
 }): Finding[] {
-  const mapped = input.findings.map((finding) => mapFinding(input.chunk, finding, input.sensitivity));
-  return filterUncorroboratedFindings(mapped);
+  return input.findings.map((finding) => mapFinding(input.chunk, finding, input.sensitivity));
 }
 
 export function mapFinding(
   chunk: TextChunk,
   rustFinding: RustChunkFinding,
   sensitivity: ScannerSettings["sensitivity"]
-): MappedFinding {
+): Finding {
   const charStart = rustFinding.evidence.char_start ?? 0;
   const segment = segmentForOffset(chunk, charStart);
   const visibility = segment?.visibility ?? chunk.visibilityCategory;
@@ -98,51 +92,53 @@ export function mapFinding(
   });
 
   return {
-    sourceId: segment?.sourceId ?? chunk.chunkId,
-    visibility,
-    finding: {
-      id: stableId(segment?.selector ?? chunk.chunkId, rustFinding.rule_id, rustFinding.evidence.redacted_text, charStart),
-      title: enrichment.title,
-      ruleId: rustFinding.rule_id,
-      category,
-      severity: scored.severity,
-      confidence: scored.confidence,
-      verdict: enrichment.verdict,
-      selector: segment?.selector ?? chunk.chunkId,
-      frameUrl: segment?.frameUrl ?? chunk.frameUrl,
-      evidence: excerpt(rustFinding.evidence.redacted_text),
-      concern: enrichment.concern,
-      possibleImpact: enrichment.possibleImpact,
-      whyItMatters: enrichment.whyItMatters,
-      confidenceReason: enrichment.confidenceReason,
-      falsePositiveGuidance: enrichment.falsePositiveGuidance,
-      explanation: enrichment.explanation,
-      recommendedAction: enrichment.recommendedAction,
-      visibleToUser,
-      likelyInExtractedText,
-      signals,
-      cssProperties: Object.keys(hiddenReasons).length ? hiddenReasons : undefined
-    }
+    id: stableId(segment?.selector ?? chunk.chunkId, rustFinding.rule_id, rustFinding.evidence.redacted_text, charStart),
+    title: enrichment.title,
+    ruleId: rustFinding.rule_id,
+    category,
+    severity: scored.severity,
+    confidence: scored.confidence,
+    verdict: enrichment.verdict,
+    selector: segment?.selector ?? chunk.chunkId,
+    frameUrl: segment?.frameUrl ?? chunk.frameUrl,
+    evidence: excerpt(rustFinding.evidence.redacted_text),
+    concern: enrichment.concern,
+    possibleImpact: enrichment.possibleImpact,
+    whyItMatters: enrichment.whyItMatters,
+    confidenceReason: enrichment.confidenceReason,
+    falsePositiveGuidance: enrichment.falsePositiveGuidance,
+    explanation: enrichment.explanation,
+    recommendedAction: enrichment.recommendedAction,
+    visibleToUser,
+    likelyInExtractedText,
+    signals,
+    cssProperties: Object.keys(hiddenReasons).length ? hiddenReasons : undefined
   };
 }
 
 /**
- * Corroboration is evaluated per chunk, so a low-specificity match is kept when
- * another rule fired on the same element within the same chunk.
+ * Drops low-specificity matches that nothing corroborates.
+ *
+ * Runs once over the whole scan rather than per chunk. A page is split into
+ * chunks by size, which has nothing to do with where its evidence sits: an
+ * element's supporting match could land in the next chunk purely because of
+ * where the split fell, and that match would then be silently discarded.
+ *
+ * Corroboration is keyed by frame plus selector, which identifies the element a
+ * finding came from across every chunk it was split into.
  */
-export function filterUncorroboratedFindings(mapped: MappedFinding[]): Finding[] {
-  const corroboratedSources = new Set(
-    mapped.filter((entry) => !LOW_SPECIFICITY_RULES.has(entry.finding.ruleId)).map((entry) => entry.sourceId)
+export function filterUncorroboratedFindings(findings: Finding[]): Finding[] {
+  const elementKey = (finding: Finding) => `${finding.frameUrl ?? ""}::${finding.selector}`;
+  const corroborated = new Set(
+    findings.filter((finding) => !LOW_SPECIFICITY_RULES.has(finding.ruleId)).map(elementKey)
   );
-  return mapped
-    .filter((entry) => {
-      if (SOURCE_ONLY_RULES.has(entry.finding.ruleId)) {
-        return entry.visibility === "metadata" || entry.visibility === "comment";
-      }
-      if (!LOW_SPECIFICITY_RULES.has(entry.finding.ruleId)) return true;
-      return !entry.finding.visibleToUser || corroboratedSources.has(entry.sourceId);
-    })
-    .map((entry) => entry.finding);
+  return findings.filter((finding) => {
+    if (SOURCE_ONLY_RULES.has(finding.ruleId)) {
+      return finding.category === "metadata" || finding.category === "html-comment";
+    }
+    if (!LOW_SPECIFICITY_RULES.has(finding.ruleId)) return true;
+    return !finding.visibleToUser || corroborated.has(elementKey(finding));
+  });
 }
 
 function segmentForOffset(chunk: TextChunk, charStart: number): ChunkSegment | undefined {
