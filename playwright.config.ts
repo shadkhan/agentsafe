@@ -7,9 +7,10 @@ export default defineConfig({
     trace: "on-first-retry"
   },
   projects: [
-    // The store capture is excluded here so an ordinary test run never rewrites
-    // published assets as a side effect.
-    { name: "e2e", testIgnore: /store-screenshot\.spec\.ts/ },
-    { name: "capture", testMatch: /store-screenshot\.spec\.ts/, timeout: 120_000 }
+    // The capture projects are excluded here so an ordinary test run never
+    // rewrites a published asset as a side effect.
+    { name: "e2e", testIgnore: [/store-screenshots\.spec\.ts/, /demo\.spec\.ts/] },
+    { name: "capture", testMatch: /store-screenshots\.spec\.ts/, timeout: 180_000 },
+    { name: "demo", testMatch: /demo\.spec\.ts/, timeout: 120_000 }
   ]
 });

@@ -17,7 +17,10 @@
     "typecheck": "pnpm --filter @agentsafe/shared-types --filter @agentsafe/risk-engine --filter @agentsafe/scanner-wasm --filter @agentsafe/browser-scanner-adapter --filter @agentsafe/webmcp-security --filter @agentsafe/dom-sanitizer --filter @agentsafe/markdown-exporter build && pnpm --filter @agentsafe/extension typecheck",
     "verify:clean": "powershell -ExecutionPolicy Bypass -File scripts/verify-clean-build.ps1",
     "e2e": "playwright test --project=e2e",
-    "capture:screenshot": "playwright test --project=capture"
+    "capture:screenshots": "playwright test --project=capture",
+    "capture:screenshot": "playwright test --project=capture",
+    "capture:demo": "playwright test --project=demo",
+    "make:gif": "bash scripts/make-gif.sh docs/media/demo.webm"
   },
   "workspaces": [
     "apps/*",

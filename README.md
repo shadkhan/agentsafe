@@ -4,6 +4,10 @@ AgentSafe is a local-only Manifest V3 Chrome extension for inspecting webpages b
 
 AgentSafe does not use a backend, authentication, telemetry, analytics, remote code, or external AI APIs. All scanning, scoring, sanitizing, and export generation happens on the user's machine. Detection is advisory: it helps surface risk, but it is not a guarantee of safety.
 
+![AgentSafe scanning a page that carries hidden instructions](docs/media/demo.gif)
+
+*A real scan of a page whose visible text says nothing unusual. Recorded from the packaged build; see [Media capture](#media-capture).*
+
 ## Why AgentSafe Exists
 
 Modern AI agents increasingly read webpages, summarize browser content, call tools, and copy page text into model context. A page can contain text that a human never sees but an automated extractor may still collect. AgentSafe makes that hidden AI-facing surface visible, explainable, and exportable.
@@ -121,6 +125,28 @@ The production build must include:
 | `apps/extension/.output/chrome-mv3/assets/scan-worker-*.js` | Isolated worker bundle for scan execution |
 | `apps/extension/.output/chrome-mv3/assets/agentsafe_wasm_bg-*.wasm` | Local WASM scanner asset |
 
+## Media Capture
+
+Store screenshots and the README GIF are photographs of the running extension,
+not drawings. Both pipelines load the packaged build in Chromium, scan a real
+page, and capture the real side panel — a hand-drawn asset drifts from the
+product the moment the UI changes, and shipping one as a product screenshot
+misrepresents what a user is installing.
+
+| Command | Output |
+| --- | --- |
+| `pnpm capture:screenshots` | Five 1280x800 store screenshots in `docs/chrome-store/assets`, each driven into a distinct panel state |
+| `pnpm capture:demo` | `docs/media/demo.webm`, an untracked recording of a real scan |
+| `pnpm make:gif` | `docs/media/demo.gif`, encoded from that recording under a 5 MB budget |
+
+Both capture commands need a current build (`pnpm --filter @agentsafe/extension
+build`) and run as separate Playwright projects, so an ordinary `pnpm e2e` never
+rewrites a published asset as a side effect.
+
+`scripts/make-gif.sh` takes `--width`, `--fps`, `--colors`, and `--budget`. It
+refuses a frame rate that does not divide 100 evenly, because GIF stores frame
+delays in hundredths of a second and anything else stutters.
+
 ## Repository Map
 
 | Path | Purpose |
@@ -143,9 +169,9 @@ The production build must include:
 | --- | --- |
 | `pnpm test` | JavaScript and TypeScript unit tests |
 | `pnpm typecheck` | Package builds and extension type safety |
-| `pnpm e2e` | Playwright smoke coverage for fixtures and side panel source |
+| `pnpm e2e` | Playwright coverage that loads the packaged build in Chromium and scans real pages, plus fixture and side panel smoke checks |
 | `pnpm --filter @agentsafe/extension build` | Production Chrome MV3 extension output |
-| `pnpm verify:clean` | Frozen install, Rust format, clippy, Rust tests, TypeScript checks, JS tests, e2e, and production build |
+| `pnpm verify:clean` | Frozen install, Rust format, clippy, Rust tests, TypeScript checks, JS tests, and production build. Run `pnpm e2e` separately; it is not part of this script |
 
 ## Future Roadmap
 

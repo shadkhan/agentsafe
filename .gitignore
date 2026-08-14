@@ -16,4 +16,8 @@ apps/extension/.wxt/
 
 fixtures/performance/*.html
 
+# The demo capture is an intermediate: `pnpm capture:demo` writes it and
+# `pnpm make:gif` encodes it. Only the encoded GIF is committed.
+docs/media/*.webm
+
 *.log

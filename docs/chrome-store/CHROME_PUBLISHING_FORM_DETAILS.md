@@ -20,8 +20,10 @@ Official references checked:
 | Built extension folder | `apps/extension/.output/chrome-mv3` |
 | Packaged extension icon | `apps/extension/public/icon/128.png` |
 | Store icon copy | `docs/chrome-store/assets/agentsafe-icon-128.png` |
-| Store screenshot (captured from the running panel) | `docs/chrome-store/assets/agentsafe-store-screenshot-1280x800.png` |
-| Screenshot capture spec | `e2e/store-screenshot.spec.ts` |
+| Store screenshots (captured from the running panel) | `docs/chrome-store/assets/screenshot-01..05-1280x800-*.png` |
+| Screenshot capture spec | `e2e/store-screenshots.spec.ts` |
+| Demo recording spec | `e2e/demo.spec.ts` |
+| GIF encoder | `scripts/make-gif.sh` |
 | Small promo tile | `docs/chrome-store/assets/agentsafe-small-promo-440x280.png` |
 | Asset generator | `scripts/prepare-chrome-store-assets.ps1` |
 
@@ -108,8 +110,20 @@ Detection is advisory, not a guarantee of safety. AgentSafe can miss attacks and
 | Chrome Field | File | Dimensions |
 | --- | --- | --- |
 | Store icon | `docs/chrome-store/assets/agentsafe-icon-128.png` | 128x128 PNG |
-| Screenshots | `docs/chrome-store/assets/agentsafe-store-screenshot-1280x800.png` | 1280x800 PNG |
+| Screenshot 1 | `screenshot-01-1280x800-overview.png` | 1280x800 PNG |
+| Screenshot 2 | `screenshot-02-1280x800-explained-finding.png` | 1280x800 PNG |
+| Screenshot 3 | `screenshot-03-1280x800-hidden-content.png` | 1280x800 PNG |
+| Screenshot 4 | `screenshot-04-1280x800-sanitized-export.png` | 1280x800 PNG |
+| Screenshot 5 | `screenshot-05-1280x800-local-only.png` | 1280x800 PNG |
 | Small promo tile | `docs/chrome-store/assets/agentsafe-small-promo-440x280.png` | 440x280 PNG |
+
+The store shows up to five screenshots and displays them in order, so each slot
+is driven into a distinct panel state rather than showing five views of the same
+tab: the verdict, one finding fully explained, the hidden-content list, the
+sanitized export, and the local-only settings.
+
+`agentsafe-store-screenshot-1280x800.png` is still written, as a copy of slot 1,
+so links that predate the five-slot set keep resolving.
 
 Chrome requires the extension icon to also be inside the uploaded ZIP. This repo packages it at:
 
@@ -203,7 +217,7 @@ Chrome notes that all visibility modes still go through review, so use Private o
 | Browser E2E passing against the packaged build | Verified |
 | Privacy policy URL resolves when signed out | Verified against `https://raw.githubusercontent.com/shadkhan/agentsafe/main/PRIVACY.md` |
 | CI passing on GitHub | Verify after pushing |
-| Screenshot reflects the current side panel | Captured from the running extension by `pnpm capture:screenshot`; recapture after UI changes |
+| Screenshots reflect the current side panel | Five slots captured from the running extension by `pnpm capture:screenshots`; recapture after UI changes |
 
 ## Regenerate Assets
 
@@ -212,14 +226,24 @@ Run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/prepare-chrome-store-assets.ps1
 pnpm --filter @agentsafe/extension build
-pnpm capture:screenshot
+pnpm capture:screenshots
 pnpm --filter @agentsafe/extension zip
 ```
 
-The icons and the promo tile are drawn by the PowerShell script. The 1280x800
-screenshot is not: `pnpm capture:screenshot` runs the extension in Chromium,
-scans a page, and photographs the real side panel. Recapture it whenever the
-panel UI changes, and note that it requires a current build.
+The icons and the promo tile are drawn by the PowerShell script. The five
+1280x800 screenshots are not: `pnpm capture:screenshots` runs the extension in
+Chromium, scans a page, and photographs the real side panel in five states.
+Recapture them whenever the panel UI changes, and note that it requires a
+current build.
+
+The README demo GIF is a third pipeline, recorded from the same harness:
+
+```bash
+pnpm capture:demo    # records docs/media/demo.webm from a real scan
+pnpm make:gif        # encodes docs/media/demo.gif, and enforces a 5 MB budget
+```
+
+The `.webm` is an untracked intermediate; only the encoded GIF is committed.
 
 Then upload the regenerated ZIP from:
 
