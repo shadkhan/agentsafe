@@ -41,12 +41,29 @@ export async function prepareTestExtension(): Promise<string> {
   return TEST_EXTENSION_DIR;
 }
 
-export async function launchExtension(): Promise<ExtensionContext> {
+export interface LaunchOptions {
+  /**
+   * Records every page in the context to WebM, for the README demo capture.
+   *
+   * Playwright asks Chrome for its own frames, which matters on Windows: the
+   * browser paints through the GPU compositor, and a desktop window grabber
+   * (ffmpeg's gdigrab) records a blank rectangle where Chrome should be. It also
+   * makes the capture immune to occlusion, focus, and whatever else is on screen
+   * while it runs.
+   *
+   * Videos are only written when the context closes, so the caller must close it
+   * before reading `page.video()`.
+   */
+  recordVideo?: { dir: string; size: { width: number; height: number } };
+}
+
+export async function launchExtension(options: LaunchOptions = {}): Promise<ExtensionContext> {
   const extensionPath = await prepareTestExtension();
   const userDataDir = await mkdtemp(path.join(tmpdir(), "agentsafe-e2e-"));
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: "chromium",
-    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`]
+    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+    ...(options.recordVideo ? { recordVideo: options.recordVideo } : {})
   });
 
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
